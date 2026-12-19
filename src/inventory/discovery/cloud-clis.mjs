@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { parseYaml } from '../../core/yaml-lite.mjs';
@@ -121,6 +122,13 @@ function awsProfileOf(section) {
   return m ? m[1].trim() : null;
 }
 
+const AWS_KEY_ID = /^AKIA[A-Z2-7]{16}$/;
+
+function awsKeyIdHash(raw) {
+  const id = String(raw ?? '').trim().toUpperCase();
+  return AWS_KEY_ID.test(id) ? createHash('sha256').update(`aws-key-id:${id}`).digest('hex').slice(0, 32) : null;
+}
+
 function aws(HOME, own) {
   const cfgFile = envPath(own, 'AWS_CONFIG_FILE') || path.join(HOME, '.aws', 'config');
   const credFile = envPath(own, 'AWS_SHARED_CREDENTIALS_FILE') || path.join(HOME, '.aws', 'credentials');
@@ -150,6 +158,7 @@ function aws(HOME, own) {
       sourceProfile: c.source_profile ?? null,
       ssoSession: c.sso_session ?? null,
       hasStaticKey: Object.prototype.hasOwnProperty.call(k, 'aws_access_key_id'),
+      keyIdHash: awsKeyIdHash(k.aws_access_key_id),
     });
   });
 }
@@ -445,4 +454,4 @@ export function discoverCloudClis(opts = {}) {
   ];
 }
 
-export const __test = { parseIni, safeValue, SECRET_KEYS, ENV_CRED_NAMES, programOf, hostOf };
+export const __test = { parseIni, safeValue, SECRET_KEYS, ENV_CRED_NAMES, programOf, hostOf, awsKeyIdHash };

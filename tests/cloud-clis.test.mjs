@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { __test, discoverCloudClis } from '../src/inventory/discovery/cloud-clis.mjs';
 
-const { parseIni, safeValue, SECRET_KEYS } = __test;
+const { parseIni, safeValue, SECRET_KEYS, awsKeyIdHash } = __test;
 
 
 test('a secret key is dropped, and its PRESENCE survives', () => {
@@ -40,6 +40,16 @@ aws_secret_access_key = je7MtGbClwBF/2Zp9Utk/h3yCo8nvbEXAMPLEKEY
   const serialised = JSON.stringify(ini);
   assert.ok(!serialised.includes('wJalrXUtnFEMI'), 'no secret may reach a payload');
   assert.ok(!serialised.includes('je7MtGbClwBF'), 'no secret may reach a payload');
+});
+
+test('⚠ an AWS access key id leaves the machine only as a one-way hash the backend can match', () => {
+  assert.equal(awsKeyIdHash('AKIAIOSFODNN7EXAMPLE'), '67f84426123aacdad7c95f877ef86e14');
+  assert.equal(awsKeyIdHash(' akiaiosfodnn7example '), '67f84426123aacdad7c95f877ef86e14');
+  assert.notEqual(awsKeyIdHash('AKIAIOSFODNN7EXAMPLE'), awsKeyIdHash('AKIAY34FZKBOKMUTVV7A'));
+  assert.equal(awsKeyIdHash('AKIAI44QH8DHBEXAMPLE'), null);
+  assert.equal(awsKeyIdHash('ASIAIOSFODNN7EXAMPLE'), null);
+  assert.equal(awsKeyIdHash(null), null);
+  assert.equal(awsKeyIdHash('not-a-key'), null);
 });
 
 test('the AWS config file yields the account and role a profile assumes', () => {
@@ -221,7 +231,10 @@ test('⚠ an AWS sso-session block is not a profile, and an assumed role names i
       const def = a.find((r) => r.metadata.profile === 'default');
       assert.equal(def.metadata.hasStaticKey, true);
       assert.equal(def.metadata.region, 'eu-west-1');
+      assert.equal(def.metadata.keyIdHash, awsKeyIdHash('AKIAIOSFODNN7EXAMPLE'));
+      assert.equal(admin.metadata.keyIdHash, null);
       assert.ok(!JSON.stringify(rows).includes('wJalrXUtnFEMI'));
+      assert.ok(!JSON.stringify(rows).includes('AKIAIOSFODNN7EXAMPLE'));
     },
   );
 });

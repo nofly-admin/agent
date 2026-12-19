@@ -81,6 +81,28 @@ function nodeCount(value, limit) {
   return n;
 }
 
+const MAX_DROPPED = 10000;
+
+export function droppedMediaCount(response, sent) {
+  if (sent === response || response == null || typeof response !== 'object') return 0;
+  let n = 0;
+  const walk = (value, key, parent, depth) => {
+    if (n >= MAX_DROPPED) return;
+    if (typeof value === 'string') {
+      if (mediaBytes(parent, key, value)) n += 1;
+      return;
+    }
+    if (!value || typeof value !== 'object' || depth > MAX_DEPTH) return;
+    if (Array.isArray(value)) {
+      for (const item of value) walk(item, key, parent, depth + 1);
+      return;
+    }
+    for (const [k, v] of Object.entries(value)) walk(v, k, value, depth + 1);
+  };
+  walk(response, '', null, 0);
+  return n;
+}
+
 export function sendableResponse(response) {
   if (response == null) return response;
   if (typeof response === 'string') return windowText(response, MAX_SENT_CHARS);

@@ -9,7 +9,7 @@ import { guardPathAllowlisted } from './ignore.mjs';
 import { normalizeGuardInput } from './normalize.mjs';
 import { envFlag, guardWait, resolveAgentFlag } from './options.mjs';
 import { describeFetchError, keyedFetch } from '../core/keyed-fetch.mjs';
-import { resultText, sendableResponse, withheldOutput } from './result-shape.mjs';
+import { droppedMediaCount, resultText, sendableResponse, withheldOutput } from './result-shape.mjs';
 import { readHookPayload as readPayload } from './payload.mjs';
 import { gatewayEntryKey } from './gateway-entry.mjs';
 import { noteResult, takePendingContext } from './session-record.mjs';
@@ -92,11 +92,14 @@ export function cleanedNote(reason) {
 }
 
 function buildRequestBody(normalized, response, agent, rewritable) {
+  const sent = sendableResponse(response);
+  const dropped = droppedMediaCount(response, sent);
   return {
     tool_name: normalized.tool_name,
     tool_input: normalized.tool_input,
     ...(normalized.mcp_gateway ? { mcp_gateway: normalized.mcp_gateway } : {}),
-    tool_response: sendableResponse(response),
+    tool_response: sent,
+    ...(dropped ? { media_dropped: dropped } : {}),
     cwd: normalized.cwd,
     session_id: normalized.session_id,
     ...(normalized.parent_session_id ? { parent_session_id: normalized.parent_session_id } : {}),
